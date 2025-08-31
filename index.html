@@ -1,0 +1,2492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EVVolt - Find EV Charging Stations</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="" />
+
+    <!-- Leaflet Routing Machine CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        
+
+        .protective-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            z-index: 9999;
+            display: none;
+        }
+
+        :root {
+            --primary: #4CAF50;
+            --primary-dark: #388E3C;
+            --secondary: #2196F3;
+            --accent: #FF9800;
+            --dark: #263238;
+            --light: #ECEFF1;
+            --gray: #78909C;
+            --white: #FFFFFF;
+            --card-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            --sidebar-width: 360px;
+            --mobile-header-height: 60px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+            color: var(--dark);
+            background-color: #f5f7f9;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100%;
+            position: relative;
+            flex-direction: column;
+        }
+
+        /* Mobile Header */
+        .mobile-header {
+            display: none;
+            height: var(--mobile-header-height);
+            background: var(--primary);
+            color: var(--white);
+            padding: 0 15px;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--card-shadow);
+            z-index: 1010;
+        }
+
+        .mobile-header .logo {
+            display: flex;
+            align-items: center;
+        }
+
+        .mobile-header .logo-icon {
+            font-size: 20px;
+            margin-right: 10px;
+        }
+
+        .mobile-header .logo-text {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .mobile-header .toggle-sidebar-btn {
+            background: transparent;
+            border: none;
+            color: var(--white);
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        /* Sidebar Styles */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--white);
+            box-shadow: var(--card-shadow);
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+            overflow: hidden;
+            transition: transform 0.3s ease, width 0.3s ease;
+        }
+
+        .sidebar.collapsed {
+            width: 0;
+            transform: translateX(calc(-1 * var(--sidebar-width)));
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            background: var(--primary);
+            color: var(--white);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            min-width: var(--sidebar-width);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .logo-icon {
+            font-size: 24px;
+            margin-right: 10px;
+        }
+
+        .logo-text {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .tagline {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .toggle-sidebar-btn {
+            background: transparent;
+            border: none;
+            color: var(--white);
+            cursor: pointer;
+            font-size: 20px;
+            z-index: 1001;
+        }
+
+        .search-container {
+            padding: 15px 20px;
+            background: var(--white);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            min-width: var(--sidebar-width);
+        }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: var(--light);
+            border-radius: 30px;
+            padding: 8px 15px;
+        }
+
+        .search-box input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .search-box i {
+            color: var(--gray);
+        }
+
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 15px;
+        }
+
+        .filter-pill {
+            background: var(--light);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .filter-pill.active {
+            background: var(--primary);
+            color: var(--white);
+        }
+
+        .filter-pill:hover {
+            background: var(--primary-dark);
+            color: var(--white);
+        }
+
+        .stations-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 0;
+            min-width: var(--sidebar-width);
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .station-card {
+            padding: 15px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .station-card:hover {
+            background: rgba(76, 175, 80, 0.05);
+        }
+
+        .station-card.active {
+            background: rgba(76, 175, 80, 0.1);
+            border-left: 4px solid var(--primary);
+        }
+
+        .station-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+
+        .station-name {
+            font-weight: 600;
+            font-size: 16px;
+            color: var(--dark);
+            margin-right: 10px;
+        }
+
+        .station-distance {
+            font-size: 12px;
+            color: var(--gray);
+            background: var(--light);
+            padding: 3px 8px;
+            border-radius: 12px;
+            white-space: nowrap;
+        }
+
+        .station-details {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .detail-badge {
+            display: flex;
+            align-items: center;
+            font-size: 12px;
+            color: var(--gray);
+        }
+
+        .detail-badge i {
+            margin-right: 5px;
+        }
+
+        .connectors {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        .connector-type {
+            background: rgba(33, 150, 243, 0.1);
+            color: var(--secondary);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .station-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .availability {
+            display: flex;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .available {
+            color: var(--primary);
+            font-weight: 500;
+        }
+
+        .total {
+            color: var(--gray);
+        }
+
+        .station-action {
+            color: var(--secondary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        /* Developer Info Styles */
+        .developer-info {
+            padding: 15px 20px;
+            border-top: 1px solid rgba(0, 0, 0, 0.05);
+            background: var(--light);
+            text-align: center;
+            min-width: var(--sidebar-width);
+        }
+        
+        .developer-name {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--dark);
+            font-size: 13px;
+        }
+        
+        .developer-copyright {
+            font-size: 12px;
+            color: var(--gray);
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        
+        .developer-links {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        .developer-link {
+            color: var(--gray);
+            font-size: 16px;
+            transition: color 0.2s;
+        }
+        
+        .developer-link:hover {
+            color: var(--primary);
+        }
+
+        .sidebar-footer {
+            padding: 15px 20px;
+            background: var(--light);
+            text-align: center;
+            min-width: var(--sidebar-width);
+            border-top: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .add-station-btn {
+            background: var(--primary);
+            color: var(--white);
+            border: none;
+            border-radius: 30px;
+            padding: 12px 25px;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            box-shadow: 0 4px 8px rgba(76, 175, 80, 0.3);
+            transition: all 0.2s;
+        }
+
+        .add-station-btn:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+        }
+
+        .add-station-btn i {
+            margin-right: 8px;
+        }
+
+        /* Map Container */
+        .map-container {
+            flex: 1;
+            position: relative;
+            transition: margin-left 0.3s ease;
+            height: 100%;
+        }
+
+        .map-container.expanded {
+            margin-left: 0;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+
+        .map-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .control-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--white);
+            box-shadow: var(--card-shadow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--dark);
+            transition: all 0.2s;
+        }
+
+        .control-btn:hover {
+            background: var(--primary);
+            color: var(--white);
+        }
+
+        .user-location {
+            position: absolute;
+            bottom: 100px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        /* Loading Indicator */
+        #loading {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--white);
+            padding: 12px 24px;
+            border-radius: 30px;
+            box-shadow: var(--card-shadow);
+            z-index: 1000;
+            display: none;
+            font-weight: 500;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+        }
+
+        #loading i {
+            margin-right: 8px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Custom Map Markers */
+        .charging-icon {
+            background: var(--primary);
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .charging-icon:hover {
+            transform: scale(1.15);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+        }
+
+        .user-icon {
+            background-color: var(--secondary);
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        }
+
+        .user-station-icon {
+            background: var(--accent);
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Leaflet Popup Styling */
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            overflow: hidden;
+        }
+
+        .leaflet-popup-content {
+            margin: 15px;
+            min-width: 250px;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        .station-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+        }
+
+        .station-title i {
+            margin-right: 8px;
+            color: var(--primary);
+        }
+
+        .station-detail {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            font-size: 14px;
+        }
+
+        .station-detail i {
+            margin-right: 10px;
+            width: 20px;
+            color: var(--gray);
+        }
+
+        .connector-type, .facility-pill, .power-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            margin: 3px;
+            font-size: 12px;
+        }
+
+        .connector-type {
+            background: rgba(33, 150, 243, 0.1);
+            color: var(--secondary);
+        }
+
+        .facility-pill {
+            background: rgba(76, 175, 80, 0.1);
+            color: var(--primary);
+        }
+
+        .power-badge {
+            background: rgba(255, 152, 0, 0.1);
+            color: var(--accent);
+        }
+
+        .info-section {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        .location-details {
+            font-size: 13px;
+            color: var(--gray);
+            line-height: 1.4;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+        }
+        
+        .modal-content {
+            background-color: var(--white);
+            margin: 5% auto;
+            padding: 0;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .modal-header {
+            padding: 20px;
+            background: var(--primary);
+            color: var(--white);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--white);
+        }
+        
+        .close {
+            color: var(--white);
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+        
+        .close:hover {
+            opacity: 1;
+        }
+        
+        .modal-body {
+            padding: 20px;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--dark);
+        }
+        
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 14px;
+            transition: border 0.2s;
+        }
+        
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            border-color: var(--primary);
+            outline: none;
+        }
+        
+        .form-group textarea {
+            height: 100px;
+            resize: vertical;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 5px;
+        }
+        
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            font-weight: normal;
+            margin-right: 15px;
+            cursor: pointer;
+        }
+        
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+            margin-right: 5px;
+        }
+        
+        .btn {
+            background-color: var(--primary);
+            color: var(--white);
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        
+        .btn:hover {
+            background-color: var(--primary-dark);
+        }
+        
+        .btn-secondary {
+            background-color: var(--gray);
+        }
+        
+        .btn-secondary:hover {
+            background-color: #6a7c89;
+        }
+        
+        .connector-input {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .connector-input select, .connector-input input {
+            flex: 1;
+        }
+        
+        .remove-connector {
+            background-color: #f44336;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #add-connector {
+            background-color: var(--secondary);
+            margin-bottom: 15px;
+            display: inline-flex;
+            align-items: center;
+        }
+        
+        #add-connector i {
+            margin-right: 8px;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            color: white;
+            z-index: 3000;
+            display: none;
+            box-shadow: var(--card-shadow);
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        .success {
+            background-color: var(--primary);
+        }
+        
+        .error {
+            background-color: #f44336;
+        }
+
+        /* Mobile Drawer Handle */
+        .drawer-handle {
+            display: none;
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 6px;
+            background: #ddd;
+            border-radius: 3px;
+            z-index: 1010;
+        }
+
+        /* Route Information Panel */
+        .route-info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: var(--white);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            z-index: 1000;
+            max-width: 300px;
+            display: none;
+        }
+        
+        .route-info-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .route-info-title {
+            font-weight: 600;
+            font-size: 16px;
+            color: var(--dark);
+        }
+        
+        .close-route {
+            cursor: pointer;
+            color: var(--gray);
+        }
+        
+        .route-detail {
+            margin: 8px 0;
+            font-size: 14px;
+        }
+        
+        .route-detail i {
+            margin-right: 8px;
+            width: 20px;
+            color: var(--primary);
+        }
+        
+        .route-actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+        }
+        
+        .route-btn {
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+        
+        .route-btn i {
+            margin-right: 5px;
+        }
+        
+        .navigate-btn {
+            background: var(--primary);
+            color: var(--white);
+            border: none;
+        }
+        
+        .close-route-btn {
+            background: var(--light);
+            color: var(--dark);
+            border: none;
+        }
+
+        /* Responsive Design */
+        @media (min-width: 769px) {
+            .app-container {
+                flex-direction: row;
+            }
+            
+            .sidebar {
+                height: 100%;
+                position: relative;
+                transform: none;
+            }
+            
+            .sidebar.collapsed {
+                width: 0;
+                transform: translateX(calc(-1 * var(--sidebar-width)));
+            }
+            
+            .map-container {
+                height: 100%;
+            }
+            
+            .mobile-header {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .app-container {
+                flex-direction: column;
+            }
+            
+            .mobile-header {
+                display: flex;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: 70%;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                z-index: 1000;
+                transform: translateY(100%);
+                transition: transform 0.3s ease;
+                border-radius: 20px 20px 0 0;
+                overflow: hidden;
+            }
+            
+            .sidebar.open {
+                transform: translateY(0);
+            }
+            
+            .map-container {
+                height: 100%;
+            }
+            
+            .modal-content {
+                width: 95%;
+                margin: 10% auto;
+            }
+            
+            .sidebar.collapsed {
+                transform: translateY(100%);
+                width: 100%;
+            }
+            
+            .sidebar-header, .search-container, .stations-list, .developer-info, .sidebar-footer {
+                min-width: 100%;
+            }
+            
+            .drawer-handle {
+                display: block;
+            }
+            
+            .station-card {
+                padding: 12px;
+            }
+            
+            .station-name {
+                font-size: 14px;
+            }
+            
+            .station-details {
+                flex-direction: column;
+                gap: 5px;
+            }
+            
+            .connectors {
+                gap: 3px;
+            }
+            
+            .connector-type {
+                font-size: 10px;
+                padding: 2px 6px;
+            }
+            
+            .station-footer {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+            
+            .map-controls {
+                top: 70px;
+                right: 10px;
+            }
+            
+            .control-btn {
+                width: 36px;
+                height: 36px;
+            }
+            
+            .user-location {
+                bottom: 90px;
+                right: 10px;
+            }
+            
+            .leaflet-popup-content {
+                min-width: 200px;
+                margin: 12px;
+            }
+            
+            .station-title {
+                font-size: 16px;
+            }
+            
+            .station-detail {
+                font-size: 13px;
+            }
+            
+            /* Mobile adjustments for developer info */
+            .developer-info {
+                padding: 12px 15px;
+            }
+            
+            .developer-links {
+                gap: 12px;
+            }
+            
+            /* Route info for mobile */
+            .route-info {
+                bottom: 10px;
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+        }
+
+        /* Toggle sidebar button */
+        .toggle-sidebar {
+            position: absolute;
+            top: 20px;
+            right: 8px;
+            z-index: 1000;
+            background: var(--white);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--card-shadow);
+            cursor: pointer;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .toggle-sidebar {
+                display: flex;
+            }
+        }
+
+        /* No stations message */
+        .no-stations {
+            padding: 20px;
+            text-align: center;
+            color: var(--gray);
+        }
+        
+        /* Expand sidebar button when collapsed */
+        .expand-sidebar-btn {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: var(--white);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--card-shadow);
+            cursor: pointer;
+            display: none;
+        }
+        
+        .sidebar.collapsed ~ .expand-sidebar-btn {
+            display: flex;
+        }
+        
+        /* Mobile search toggle */
+        .search-toggle {
+            display: none;
+            position: absolute;
+            top: 20px;
+            right: 60px;
+            z-index: 1000;
+            background: var(--white);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--card-shadow);
+            cursor: pointer;
+        }
+        
+        @media (max-width: 768px) {
+            .search-toggle {
+                display: flex;
+            }
+            
+            .search-container {
+                display: none;
+            }
+            
+            .search-container.active {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Mobile Header -->
+        <div class="mobile-header">
+            <div class="logo">
+                <i class="fas fa-bolt logo-icon"></i>
+                <div class="logo-text">EVVolt</div>
+            </div>
+            <button class="toggle-sidebar-btn" id="mobile-toggle-sidebar">
+                <i class="fas fa-list"></i>
+            </button>
+        </div>
+        
+        <!-- Sidebar -->
+        <div class="sidebar" id="sidebar">
+            <div class="drawer-handle"></div>
+            <div class="sidebar-header">
+                <div>
+                    <div class="logo">
+                        <i class="fas fa-bolt logo-icon"></i>
+                        <div class="logo-text">EVVolt</div>
+                    </div>
+                    <div class="tagline">Find EV charging stations near you</div>
+                </div>
+                <button class="toggle-sidebar-btn" id="desktop-toggle-sidebar">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            </div>
+            
+            <div class="search-container" id="search-container">
+                <div class="search-box">
+                    <i class="fas fa-search"></i>
+                    <input type="text" placeholder="Search for stations..." id="search-input" autocomplete="off">
+                </div>
+                
+                <div class="filters">
+                    <div class="filter-pill active" data-filter="all">All</div>
+                    <div class="filter-pill" data-filter="available">Available</div>
+                    <div class="filter-pill" data-filter="fast">Fast</div>
+                    <div class="filter-pill" data-filter="free">Free</div>
+                </div>
+            </div>
+            
+            <div class="stations-list" id="stations-list">
+                <!-- Station cards will be populated dynamically -->
+                <div class="no-stations">
+                    <i class="fas fa-charging-station"></i>
+                    <p>No stations found in this area. Move the map to load stations.</p>
+                </div>
+            </div>
+            
+            <div class="sidebar-footer">
+                <button class="add-station-btn" id="add-station-btn">
+                    <i class="fas fa-plus"></i> Add New Station
+                </button>
+            </div>
+
+            <!-- Developer Information Section -->
+            <div class="developer-info">
+                <div class="developer-name">Designed & Developed by Thevindu Vithanage</div>
+                <div class="developer-copyright">© 2025 EV VoltValley. All rights reserved.</div>
+                <div class="developer-links">
+                    <a href="mailto:vithanagettp@gmail.com" class="developer-link" title="Email">
+                        <i class="fas fa-envelope"></i>
+                    </a>
+                    <a href="https://github.com/Thiyasara-github" target="_blank" class="developer-link" title="GitHub">
+                        <i class="fab fa-github"></i>
+                    </a>
+                    <a href="https://www.linkedin.com/in/thevindu-vithanage-915a2422a/" target="_blank" class="developer-link" title="LinkedIn">
+                        <i class="fab fa-linkedin"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Map Container -->
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <div class="toggle-sidebar" id="desktop-toggle">
+                <i class="fas fa-bars"></i>
+            </div>
+            
+            <div class="search-toggle" id="mobile-search-toggle">
+                <i class="fas fa-search"></i>
+            </div>
+            
+            <div class="map-controls">
+                <div class="control-btn" title="Zoom In" id="zoom-in">
+                    <i class="fas fa-plus"></i>
+                </div>
+                <div class="control-btn" title="Zoom Out" id="zoom-out">
+                    <i class="fas fa-minus"></i>
+                </div>
+                <div class="control-btn" title="Filter Stations" id="filter-toggle">
+                    <i class="fas fa-filter"></i>
+                </div>
+            </div>
+            
+            <div class="user-location">
+                <div class="control-btn" title="Find My Location" id="locate-me">
+                    <i class="fas fa-location-arrow"></i>
+                </div>
+            </div>
+            
+            <div id="loading">
+                <i class="fas fa-spinner"></i> Loading charging stations...
+            </div>
+            
+            <!-- Route Information Panel -->
+            <div class="route-info" id="route-info">
+                <div class="route-info-header">
+                    <div class="route-info-title">Route Information</div>
+                    <div class="close-route" id="close-route-info">×</div>
+                </div>
+                <div class="route-detail">
+                    <i class="fas fa-road"></i>
+                    <span id="route-distance">--</span>
+                </div>
+                <div class="route-detail">
+                    <i class="fas fa-clock"></i>
+                    <span id="route-time">--</span>
+                </div>
+                <div class="route-detail">
+                    <i class="fas fa-bolt"></i>
+                    <span id="route-station">Select a station</span>
+                </div>
+                <div class="route-actions">
+                    <button class="route-btn navigate-btn" id="start-navigation">
+                        <i class="fas fa-play"></i> Start Navigation
+                    </button>
+                    <button class="route-btn close-route-btn" id="close-route">
+                        <i class="fas fa-times"></i> Close
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Expand Sidebar Button (visible when sidebar is collapsed) -->
+        <div class="expand-sidebar-btn" id="expand-sidebar">
+            <i class="fas fa-chevron-right"></i>
+        </div>
+    </div>
+
+    <!-- protective overlay -->
+    <div class="protective-overlay" id="protective-overlay"></div>
+    
+    <div id="notification" class="notification"></div>
+
+    <!-- Add Station Modal -->
+    <div id="add-station-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Add New Charging Station</div>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="station-form">
+                    <div class="form-group">
+                        <label for="station-name">Station Name *</label>
+                        <input type="text" id="station-name" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="station-operator">Operator *</label>
+                        <input type="text" id="station-operator" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Connectors *</label>
+                        <div id="connectors-container">
+                            <div class="connector-input">
+                                <select class="connector-type" required>
+                                    <option value="">Select Type</option>
+                                    <option value="CCS">CCS</option>
+                                    <option value="CHAdeMO">CHAdeMO</option>
+                                    <option value="Type 2">Type 2</option>
+                                    <option value="Tesla Supercharger">Tesla Supercharger</option>
+                                    <option value="Type 1 (J1772)">Type 1 (J1772)</option>
+                                </select>
+                                <input type="number" class="connector-power" placeholder="Power (kW)" min="1" required>
+                                <button type="button" class="remove-connector" style="display:none;">×</button>
+                            </div>
+                        </div>
+                        <button type="button" id="add-connector" class="btn"><i class="fas fa-plus"></i> Add Another Connector</button>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="total-ports">Total Ports *</label>
+                        <input type="number" id="total-ports" min="1" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="available-ports">Available Ports *</label>
+                        <input type="number" id="available-ports" min="0" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="fee-type">Fee Type *</label>
+                        <select id="fee-type" required>
+                            <option value="">Select Fee Type</option>
+                            <option value="Free">Free</option>
+                            <option value="Paid">Paid</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="payment-methods">Payment Methods *</label>
+                        <select id="payment-methods" required>
+                            <option value="">Select Payment Method</option>
+                            <option value="Credit Card">Credit Card</option>
+                            <option value="App">Mobile App</option>
+                            <option value="RFID Card">RFID Card</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Facilities</label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" name="facilities" value="Restaurant"> Restaurant</label>
+                            <label><input type="checkbox" name="facilities" value="Cafe"> Cafe</label>
+                            <label><input type="checkbox" name="facilities" value="Restrooms"> Restrooms</label>
+                            <label><input type="checkbox" name="facilities" value="Shopping"> Shopping</label>
+                            <label><input type="checkbox" name="facilities" value="Wi-Fi"> Wi-Fi</label>
+                            <label><input type="checkbox" name="facilities" value="Parking"> Parking</label>
+                            <label><input type="checkbox" name="facilities" value="24/7 Access"> 24/7 Access</label>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="additional-info">Additional Information</label>
+                        <textarea id="additional-info"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Location: <span id="location-coords">Using your current location</span></label>
+                        <input type="hidden" id="station-lat">
+                        <input type="hidden" id="station-lon">
+                        <button type="button" id="use-current-location" class="btn" style="margin-top: 10px;">
+                            <i class="fas fa-location-arrow"></i> Use My Current Location
+                        </button>
+                    </div>
+                    
+                    <button type="submit" class="btn">Submit Station</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""></script>
+
+    <!-- Leaflet Routing Machine -->
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+
+    <script>
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyAf1oqJEDkVDhAYsuYtytwrkZ1OL2xrQTc",
+            authDomain: "evvoltvalley.firebaseapp.com",
+            projectId: "evvoltvalley",
+            storageBucket: "evvoltvalley.firebasestorage.app",
+            messagingSenderId: "605411788060",
+            appId: "1:605411788060:web:beb93b9f901cb761db66d9",
+            measurementId: "G-PD8TV1TQZ5"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        
+        // OpenCage API Key
+        const OPENCAGE_API_KEY = '310d8190bf014152811d11e8caf880ff';
+        
+        // Initialize map
+        var map = L.map('map').setView([0, 0], 2);
+        
+        // Create layer groups
+        var chargingStations = L.layerGroup().addTo(map);
+        var userStations = L.layerGroup().addTo(map);
+
+        // OpenStreetMap tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+        
+        // Custom icons
+        var chargingIcon = L.divIcon({
+            className: 'charging-icon',
+            html: '<i class="fas fa-charging-station"></i>',
+            iconSize: [36, 36],
+            iconAnchor: [18, 18]
+        });
+        
+        var userIcon = L.divIcon({
+            className: 'user-icon',
+            html: '<i class="fas fa-user"></i>',
+            iconSize: [36, 36],
+            iconAnchor: [18, 18]
+        });
+        
+        var userStationIcon = L.divIcon({
+            className: 'user-station-icon',
+            html: '<i class="fas fa-plug"></i>',
+            iconSize: [36, 36],
+            iconAnchor: [18, 18]
+        });
+
+        // Track if we're currently loading data
+        let isLoading = false;
+        let moveEndListenerSet = false;
+        let popupOpen = false;
+        let selectedLatLng = null;
+        let userLocation = null;
+        let allStations = [];
+        let currentMarkers = [];
+        let currentRoute = null;
+        let currentRouteInfo = null;
+        let navigationActive = false;
+        let userMarker = null;
+        let routeControl = null;
+
+        // Debounce function to limit API calls
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+        
+        // Function to show notification
+        function showNotification(message, type) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type}`;
+            notification.style.display = 'block';
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Function to fetch location details from OpenCage API
+        async function fetchLocationDetails(lat, lon) {
+            try {
+                const response = await fetch(`https://api.opencagedata.com/geocode/v1/json?q=${lat},${lon}&key=${OPENCAGE_API_KEY}`);
+                const data = await response.json();
+                
+                if (data.results && data.results.length > 0) {
+                    const result = data.results[0];
+                    return {
+                        formatted: result.formatted,
+                        road: result.components.road || 'Unknown road',
+                        suburb: result.components.suburb || '',
+                        city: result.components.city || result.components.town || result.components.village || '',
+                        state: result.components.state || '',
+                        postcode: result.components.postcode || '',
+                        country: result.components.country || ''
+                    };
+                }
+            } catch (error) {
+                console.error('Error fetching location details:', error);
+            }
+            
+            return {
+                formatted: 'Location details not available',
+                road: 'Unknown road',
+                suburb: '',
+                city: '',
+                state: '',
+                postcode: '',
+                country: ''
+            };
+        }
+        
+        // Function to generate realistic station details
+        function generateStationDetails(station) {
+            const connectorTypes = ['CCS', 'CHAdeMO', 'Type 2', 'Tesla Supercharger', 'Type 1 (J1772)'];
+            const facilities = ['Restaurant', 'Cafe', 'Restrooms', 'Shopping', 'Wi-Fi', 'Parking', '24/7 Access'];
+            const operators = ['Electrify America', 'EVgo', 'ChargePoint', 'Tesla', 'Shell Recharge', 'BP Pulse'];
+            
+            const random = (seed) => {
+                const x = Math.sin(seed) * 10000;
+                return x - Math.floor(x);
+            };
+            
+            const seed = station.id;
+            const numConnectors = Math.floor(random(seed) * 4) + 1;
+            const numFacilities = Math.floor(random(seed * 2) * 4) + 1;
+            
+            const connectors = [];
+            for (let i = 0; i < numConnectors; i++) {
+                const type = connectorTypes[Math.floor(random(seed + i) * connectorTypes.length)];
+                const power = Math.floor(random(seed + i * 2) * 150) + 50;
+                connectors.push({type, power: parseInt(power)});
+            }
+            
+            const stationFacilities = [];
+            for (let i = 0; i < numFacilities; i++) {
+                stationFacilities.push(facilities[Math.floor(random(seed + i * 3) * facilities.length)]);
+            }
+            
+            const operator = operators[Math.floor(random(seed) * operators.length)];
+            const available = Math.floor(random(seed) * 3) + 1;
+            const total = available + Math.floor(random(seed * 5) * 3);
+            
+            return {
+                name: station.tags && station.tags.name ? station.tags.name : `${operator} Station`,
+                operator: operator,
+                connectors: connectors,
+                facilities: stationFacilities,
+                available: available,
+                total: total,
+                fee: random(seed) > 0.3 ? 'Paid' : 'Free',
+                payment: ['Credit Card', 'App', 'RFID Card'][Math.floor(random(seed) * 3)]
+            };
+        }
+        
+        // Function to format the popup content with station details
+        function formatPopupContent(station, details, locationInfo, isUserStation = false) {
+            let html = `<div class="station-title"><i class="fas fa-charging-station"></i> ${details.name}`;
+            if (isUserStation) {
+                html += ` <span style="font-size: 14px; color: #ff9800;">(User Added)</span>`;
+            }
+            html += `</div>`;
+            
+            html += `<div class="info-section">
+                <div class="station-detail">
+                    <i class="fas fa-map-marker-alt"></i> 
+                    <div class="location-details">${locationInfo.formatted}</div>
+                </div>
+            </div>`;
+            
+            html += `<div class="station-detail"><i class="fas fa-building"></i> <span>Operator: ${details.operator}</span></div>`;
+            
+            html += `<div class="station-detail"><i class="fas fa-plug"></i> <span>Connectors: `;
+            details.connectors.forEach(connector => {
+                html += `<span class="connector-type">${connector.type} <span class="power-badge">${connector.power}kW</span></span> `;
+            });
+            html += `</span></div>`;
+            
+            html += `<div class="station-detail"><i class="fas fa-car-battery"></i> <span>Available: ${details.available}/${details.total} ports</span></div>`;
+            html += `<div class="station-detail"><i class="fas fa-money-bill-wave"></i> <span>Fee: ${details.fee}</span></div>`;
+            html += `<div class="station-detail"><i class="fas fa-credit-card"></i> <span>Payment: ${details.payment}</span></div>`;
+            
+            if (details.facilities && details.facilities.length > 0) {
+                html += `<div class="info-section">
+                         <div class="station-detail"><i class="fas fa-utensils"></i> <span>Facilities: </span></div>`;
+                details.facilities.forEach(facility => {
+                    html += `<span class="facility-pill">${facility}</span> `;
+                });
+                html += `</div>`;
+            }
+            
+            // Add navigation button
+            html += `<div class="info-section" style="text-align: center; margin-top: 15px;">
+                <button class="btn" onclick="calculateRouteToStation(${station.lat}, ${station.lon}, '${details.name}')" style="padding: 8px 15px; font-size: 14px;">
+                    <i class="fas fa-route"></i> Get Directions
+                </button>
+            </div>`;
+            
+            html += `<div class="info-section">
+                     <div class="station-detail">
+                         <i class="fas fa-map-pin"></i> 
+                         <span>Coordinates: ${station.lat.toFixed(6)}, ${station.lon.toFixed(6)}</span>
+                     </div>
+                     </div>`;
+            
+            return html;
+        }
+
+        // Function to create a station card for the sidebar
+        function createStationCard(station, details, locationInfo, isUserStation = false) {
+            const card = document.createElement('div');
+            card.className = 'station-card';
+            card.dataset.lat = station.lat;
+            card.dataset.lon = station.lon;
+            
+            // Calculate distance if user location is available
+            let distanceText = '';
+            if (userLocation) {
+                const distance = calculateDistance(
+                    userLocation.lat, userLocation.lng,
+                    station.lat, station.lon
+                );
+                distanceText = `${distance.toFixed(1)} mi`;
+            }
+            
+            // Determine charging speed badge
+            let speedBadge = '';
+            const maxPower = Math.max(...details.connectors.map(c => c.power));
+            if (maxPower >= 100) {
+                speedBadge = '<div class="detail-badge"><i class="fas fa-bolt"></i> Fast</div>';
+            } else if (maxPower >= 50) {
+                speedBadge = '<div class="detail-badge"><i class="fas fa-bolt"></i> Standard</div>';
+            } else {
+                speedBadge = '<div class="detail-badge"><i class="fas fa-bolt"></i> Slow</div>';
+            }
+            
+            // Fee badge
+            const feeBadge = `<div class="detail-badge"><i class="fas fa-dollar-sign"></i> ${details.fee}</div>`;
+            
+            // Connectors HTML
+            let connectorsHTML = '';
+            details.connectors.forEach(connector => {
+                connectorsHTML += `<span class="connector-type">${connector.type} (${connector.power}kW)</span>`;
+            });
+            
+            card.innerHTML = `
+                <div class="station-header">
+                    <div class="station-name">${details.name}</div>
+                    <div class="station-distance">${distanceText}</div>
+                </div>
+                <div class="station-details">
+                    ${speedBadge}
+                    ${feeBadge}
+                </div>
+                <div class="connectors">
+                    ${connectorsHTML}
+                </div>
+                <div class="station-footer">
+                    <div class="availability">
+                        <span class="available">${details.available}</span>
+                        <span class="total">/${details.total} available</span>
+                    </div>
+                    <div class="station-action" onclick="calculateRouteToStation(${station.lat}, ${station.lon}, '${details.name}')">Get Directions</div>
+                </div>
+            `;
+            
+            // Add click event to show station on map
+            card.addEventListener('click', () => {
+                map.setView([station.lat, station.lon], 16);
+                // Highlight the card
+                document.querySelectorAll('.station-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                
+                // On mobile, close the sidebar after selection
+                if (window.innerWidth <= 768) {
+                    document.getElementById('sidebar').classList.remove('open');
+                }
+            });
+            
+            return card;
+        }
+
+        // Function to calculate distance between two coordinates in miles
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 3958.8; // Earth radius in miles
+            const dLat = deg2rad(lat2 - lat1);
+            const dLon = deg2rad(lon2 - lon1);
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * 
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            const distance = R * c;
+            return distance;
+        }
+
+        function deg2rad(deg) {
+            return deg * (Math.PI/180);
+        }
+
+        // Function to update the stations list in the sidebar
+        function updateStationsList(stations) {
+            const stationsList = document.getElementById('stations-list');
+            
+            // Clear previous stations
+            stationsList.innerHTML = '';
+            
+            if (stations.length === 0) {
+                stationsList.innerHTML = `
+                    <div class="no-stations">
+                        <i class="fas fa-charging-station"></i>
+                        <p>No stations found in this area. Move the map to load stations.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Add each station to the list
+            stations.forEach(station => {
+                stationsList.appendChild(createStationCard(
+                    station, 
+                    station.details, 
+                    station.locationInfo,
+                    station.isUserStation
+                ));
+            });
+        }
+
+        // Function to fetch EV charging stations from Overpass API
+        async function fetchChargingStations(bbox) {
+            if (isLoading) return;
+            
+            isLoading = true;
+            document.getElementById('loading').style.display = 'flex';
+            
+            chargingStations.clearLayers();
+            currentMarkers = [];
+            
+            var query = `
+                [out:json];
+                node["amenity"="charging_station"](${bbox});
+                out body;
+            `;
+            var url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                document.getElementById('loading').style.display = 'none';
+                isLoading = false;
+                
+                if (data.elements && data.elements.length > 0) {
+                    const stations = data.elements.slice(0, 15);
+                    allStations = [];
+                    
+                    for (const station of stations) {
+                        const lat = station.lat;
+                        const lon = station.lon;
+                        
+                        const locationInfo = await fetchLocationDetails(lat, lon);
+                        const stationDetails = generateStationDetails(station);
+                        
+                        const marker = L.marker([lat, lon], {icon: chargingIcon})
+                            .addTo(chargingStations)
+                            .bindPopup(formatPopupContent(station, stationDetails, locationInfo));
+                        
+                        marker.on('popupopen', function() {
+                            popupOpen = true;
+                        });
+                        
+                        marker.on('popupclose', function() {
+                            popupOpen = false;
+                        });
+                        
+                        // Store station data for the list
+                        allStations.push({
+                            lat, 
+                            lon,
+                            details: stationDetails,
+                            locationInfo,
+                            isUserStation: false
+                        });
+                        
+                        currentMarkers.push(marker);
+                    }
+                    
+                    // Update the stations list
+                    updateStationsList(allStations);
+                } else {
+                    console.log('No charging stations found in this area');
+                    updateStationsList([]);
+                }
+            } catch (error) {
+                console.error('Error fetching EV stations:', error);
+                document.getElementById('loading').style.display = 'none';
+                isLoading = false;
+                updateStationsList([]);
+            }
+        }
+
+        // Function to load user stations from Firebase
+        function loadUserStations() {
+            db.collection("stations").get().then((querySnapshot) => {
+                userStations.clearLayers();
+                
+                querySnapshot.forEach((doc) => {
+                    const station = doc.data();
+                    const marker = L.marker([station.lat, station.lon], {icon: userStationIcon})
+                        .addTo(userStations)
+                        .bindPopup(formatPopupContent(
+                            {lat: station.lat, lon: station.lon}, 
+                            station, 
+                            {formatted: station.address || 'Address not available'},
+                            true
+                        ));
+                    
+                    marker.on('popupopen', function() {
+                        popupOpen = true;
+                    });
+                    
+                    marker.on('popupclose', function() {
+                        popupOpen = false;
+                    });
+                    
+                    // Add to allStations for the list
+                    allStations.push({
+                        lat: station.lat,
+                        lon: station.lon,
+                        details: station,
+                        locationInfo: {formatted: station.address || 'Address not available'},
+                        isUserStation: true
+                    });
+                });
+                
+                // Update the stations list
+                updateStationsList(allStations);
+            }).catch((error) => {
+                console.error("Error loading user stations: ", error);
+            });
+        }
+
+        // Function to calculate route to a station
+        function calculateRouteToStation(lat, lng, stationName) {
+            if (!userLocation) {
+                showNotification('Please enable location services to get directions', 'error');
+                return;
+            }
+            
+            // Clear any existing route
+            if (routeControl) {
+                map.removeControl(routeControl);
+            }
+            
+            // Create route control
+            routeControl = L.Routing.control({
+                waypoints: [
+                    L.latLng(userLocation.lat, userLocation.lng),
+                    L.latLng(lat, lng)
+                ],
+                routeWhileDragging: false,
+                showAlternatives: false,
+                lineOptions: {
+                    styles: [{color: '#2196F3', opacity: 0.7, weight: 5}] // This is blue
+                },
+                createMarker: function() { return null; }, // Don't create markers
+                addWaypoints: false, // Don't allow adding waypoints
+                draggableWaypoints: false, // Don't allow dragging waypoints
+            }).addTo(map);
+            
+            // Store current route info
+            currentRouteInfo = {
+                stationLat: lat,
+                stationLng: lng,
+                stationName: stationName
+            };
+            
+            // Listen for route found event
+            routeControl.on('routesfound', function(e) {
+                const routes = e.routes;
+                if (routes && routes.length > 0) {
+                    const route = routes[0];
+                    const distance = (route.summary.totalDistance / 1000).toFixed(1); // Convert to km
+                    const time = Math.round(route.summary.totalTime / 60); // Convert to minutes
+                    
+                    // Update route info panel
+                    document.getElementById('route-distance').textContent = `${distance} km`;
+                    document.getElementById('route-time').textContent = `${time} minutes`;
+                    document.getElementById('route-station').textContent = stationName;
+                    
+                    // Show route info panel
+                    document.getElementById('route-info').style.display = 'block';
+                    
+                    // Fit map to show the entire route
+                    map.fitBounds(route.coordinates);
+                }
+            });
+        }
+
+        // Function to start navigation
+        function startNavigation() {
+            if (!currentRouteInfo) return;
+            
+            navigationActive = true;
+            
+            // Update UI
+            document.getElementById('start-navigation').innerHTML = '<i class="fas fa-stop"></i> Stop Navigation';
+            document.getElementById('start-navigation').onclick = stopNavigation;
+            
+            // Update user location periodically during navigation
+            if (navigator.geolocation) {
+                if (window.navigationInterval) {
+                    clearInterval(window.navigationInterval);
+                }
+                
+                window.navigationInterval = setInterval(() => {
+                    navigator.geolocation.getCurrentPosition((position) => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        userLocation = { lat, lng };
+                        
+                        // Update user marker
+                        if (userMarker) {
+                            map.removeLayer(userMarker);
+                        }
+                        userMarker = L.marker([lat, lng], {icon: userIcon}).addTo(map);
+                        
+                        // Update route if navigation is active
+                        if (navigationActive && routeControl) {
+                            map.removeControl(routeControl);
+                            
+                            routeControl = L.Routing.control({
+                                waypoints: [
+                                    L.latLng(lat, lng),
+                                    L.latLng(currentRouteInfo.stationLat, currentRouteInfo.stationLng)
+                                ],
+                                routeWhileDragging: false,
+                                showAlternatives: false,
+                                lineOptions: {
+                                    styles: [{color: '#4CAF50', opacity: 0.7, weight: 5}]
+                                },
+                                createMarker: function() { return null; },
+                                addWaypoints: false,
+                                draggableWaypoints: false,
+                            }).addTo(map);
+                            
+                            // Update route info
+                            routeControl.on('routesfound', function(e) {
+                                const routes = e.routes;
+                                if (routes && routes.length > 0) {
+                                    const route = routes[0];
+                                    const distance = (route.summary.totalDistance / 1000).toFixed(1);
+                                    const time = Math.round(route.summary.totalTime / 60);
+                                    
+                                    document.getElementById('route-distance').textContent = `${distance} km`;
+                                    document.getElementById('route-time').textContent = `${time} minutes`;
+                                }
+                            });
+                        }
+                    });
+                }, 10000); // Update every 10 seconds
+            }
+        }
+
+        // Function to stop navigation
+        function stopNavigation() {
+            navigationActive = false;
+            
+            // Update UI
+            document.getElementById('start-navigation').innerHTML = '<i class="fas fa-play"></i> Start Navigation';
+            document.getElementById('start-navigation').onclick = startNavigation;
+            
+            // Clear navigation interval
+            if (window.navigationInterval) {
+                clearInterval(window.navigationInterval);
+            }
+        }
+
+        // Function to close route info
+        function closeRouteInfo() {
+            document.getElementById('route-info').style.display = 'none';
+            
+            // Remove route from map
+            if (routeControl) {
+                map.removeControl(routeControl);
+                routeControl = null;
+            }
+            
+            // Stop navigation if active
+            if (navigationActive) {
+                stopNavigation();
+            }
+            
+            currentRouteInfo = null;
+        }
+
+        // Debounced version of the fetch function
+        const debouncedFetchStations = debounce(fetchChargingStations, 800);
+
+        // Set up modal functionality
+        const modal = document.getElementById("add-station-modal");
+        const btn = document.getElementById("add-station-btn");
+        const span = document.getElementsByClassName("close")[0];
+        const form = document.getElementById("station-form");
+        const connectorsContainer = document.getElementById("connectors-container");
+        const addConnectorBtn = document.getElementById("add-connector");
+        const locationCoords = document.getElementById("location-coords");
+        const useCurrentLocationBtn = document.getElementById("use-current-location");
+
+        // Open modal
+        btn.onclick = function() {
+            modal.style.display = "block";
+            
+            // Set current location as default if available
+            if (userLocation) {
+                selectedLatLng = L.latLng(userLocation.lat, userLocation.lng);
+                document.getElementById('station-lat').value = userLocation.lat;
+                document.getElementById('station-lon').value = userLocation.lng;
+                
+                fetchLocationDetails(userLocation.lat, userLocation.lng)
+                    .then(locationInfo => {
+                        locationCoords.textContent = locationInfo.formatted;
+                    })
+                    .catch(error => {
+                        locationCoords.textContent = `${userLocation.lat.toFixed(6)}, ${userLocation.lng.toFixed(6)}`;
+                    });
+            }
+        }
+
+        // Close modal
+        span.onclick = function() {
+            modal.style.display = "none";
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+
+        // Use current location for station
+        useCurrentLocationBtn.addEventListener('click', function() {
+            if (userLocation) {
+                selectedLatLng = L.latLng(userLocation.lat, userLocation.lng);
+                document.getElementById('station-lat').value = userLocation.lat;
+                document.getElementById('station-lon').value = userLocation.lng;
+                
+                fetchLocationDetails(userLocation.lat, userLocation.lng)
+                    .then(locationInfo => {
+                        locationCoords.textContent = locationInfo.formatted;
+                        showNotification('Using your current location', 'success');
+                    })
+                    .catch(error => {
+                        locationCoords.textContent = `${userLocation.lat.toFixed(6)}, ${userLocation.lng.toFixed(6)}`;
+                        showNotification('Using your current location', 'success');
+                    });
+            } else {
+                showNotification('Unable to get your current location', 'error');
+            }
+        });
+
+        // Add connector field
+        addConnectorBtn.addEventListener('click', function() {
+            const newConnector = document.createElement('div');
+            newConnector.className = 'connector-input';
+            newConnector.innerHTML = `
+                <select class="connector-type" required>
+                    <option value="">Select Type</option>
+                    <option value="CCS">CCS</option>
+                    <option value="CHAdeMO">CHAdeMO</option>
+                    <option value="Type 2">Type 2</option>
+                    <option value="Tesla Supercharger">Tesla Supercharger</option>
+                    <option value="Type 1 (J1772)">Type 1 (J1772)</option>
+                </select>
+                <input type="number" class="connector-power" placeholder="Power (kW)" min="1" required>
+                <button type="button" class="remove-connector">×</button>
+            `;
+            connectorsContainer.appendChild(newConnector);
+            
+            // Add event listener to remove button
+            newConnector.querySelector('.remove-connector').addEventListener('click', function() {
+                connectorsContainer.removeChild(newConnector);
+            });
+        });
+
+        // Form submission
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            if (!selectedLatLng) {
+                showNotification('Please select a location on the map', 'error');
+                return;
+            }
+            
+            // Collect connector data
+            const connectors = [];
+            const connectorInputs = document.querySelectorAll('.connector-input');
+            connectorInputs.forEach(input => {
+                const type = input.querySelector('.connector-type').value;
+                const power = input.querySelector('.connector-power').value;
+                if (type && power) {
+                    connectors.push({type, power: parseInt(power)});
+                }
+            });
+            
+            // Collect facilities
+            const facilities = [];
+            document.querySelectorAll('input[name="facilities"]:checked').forEach(checkbox => {
+                facilities.push(checkbox.value);
+            });
+            
+            // Prepare station data
+            const stationData = {
+                name: document.getElementById('station-name').value,
+                operator: document.getElementById('station-operator').value,
+                connectors: connectors,
+                total: parseInt(document.getElementById('total-ports').value),
+                available: parseInt(document.getElementById('available-ports').value),
+                fee: document.getElementById('fee-type').value,
+                payment: document.getElementById('payment-methods').value,
+                facilities: facilities,
+                additionalInfo: document.getElementById('additional-info').value,
+                lat: selectedLatLng.lat,
+                lon: selectedLatLng.lng,
+                address: locationCoords.textContent,
+                timestamp: new Date()
+            };
+            
+            try {
+                // Add a new document with a generated id
+                await db.collection("stations").add(stationData);
+                
+                showNotification('Station added successfully!', 'success');
+                modal.style.display = "none";
+                form.reset();
+                
+                // Reload user stations
+                loadUserStations();
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                showNotification('Error adding station. Please try again.', 'error');
+            }
+        });
+
+        // Map click handler to set location
+        map.on('click', function(e) {
+            selectedLatLng = e.latlng;
+            document.getElementById('station-lat').value = selectedLatLng.lat;
+            document.getElementById('station-lon').value = selectedLatLng.lng;
+            
+            // Fetch address for the coordinates
+            fetchLocationDetails(selectedLatLng.lat, selectedLatLng.lng)
+                .then(locationInfo => {
+                    locationCoords.textContent = locationInfo.formatted;
+                })
+                .catch(error => {
+                    locationCoords.textContent = `${selectedLatLng.lat.toFixed(6)}, ${selectedLatLng.lng.toFixed(6)}`;
+                });
+        });
+
+        // Initialize the application
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                var lat = position.coords.latitude;
+                var lon = position.coords.longitude;
+                userLocation = { lat, lng: lon };
+
+                map.setView([lat, lon], 13);
+
+                L.marker([lat, lon], {icon: userIcon}).addTo(map)
+                    .bindPopup("<strong>You are here.</strong>")
+                    .openPopup();
+
+                var bounds = map.getBounds();
+                var bbox = bounds.getSouthWest().lat + ',' + bounds.getSouthWest().lng + ',' +
+                           bounds.getNorthEast().lat + ',' + bounds.getNorthEast().lng;
+
+                debouncedFetchStations(bbox);
+                loadUserStations();
+
+                if (!moveEndListenerSet) {
+                    map.on('moveend', function() {
+                        if (!popupOpen) {
+                            var newBounds = map.getBounds();
+                            var newBbox = newBounds.getSouthWest().lat + ',' + newBounds.getSouthWest().lng + ',' +
+                                          newBounds.getNorthEast().lat + ',' + newBounds.getNorthEast().lng;
+                            debouncedFetchStations(newBbox);
+                        }
+                    });
+                    moveEndListenerSet = true;
+                }
+            }, function(error) {
+                alert("Geolocation failed: " + error.message);
+                console.error("Geolocation error:", error);
+                
+                map.setView([40.7128, -74.0060], 10);
+                
+                var bounds = map.getBounds();
+                var bbox = bounds.getSouthWest().lat + ',' + bounds.getSouthWest().lng + ',' +
+                           bounds.getNorthEast().lat + ',' + bounds.getNorthEast().lng;
+                debouncedFetchStations(bbox);
+                loadUserStations();
+                
+                if (!moveEndListenerSet) {
+                    map.on('moveend', function() {
+                        if (!popupOpen) {
+                            var newBounds = map.getBounds();
+                            var newBbox = newBounds.getSouthWest().lat + ',' + newBounds.getSouthWest().lng + ',' +
+                                          newBounds.getNorthEast().lat + ',' + newBounds.getNorthEast().lng;
+                            debouncedFetchStations(newBbox);
+                        }
+                    });
+                    moveEndListenerSet = true;
+                }
+            });
+        } else {
+            alert("Geolocation is not supported by your browser.");
+            
+            map.setView([40.7128, -74.0060], 10);
+            
+            var bounds = map.getBounds();
+            var bbox = bounds.getSouthWest().lat + ',' + bounds.getSouthWest().lng + ',' +
+                       bounds.getNorthEast().lat + ',' + bounds.getNorthEast().lng;
+            debouncedFetchStations(bbox);
+            loadUserStations();
+            
+            if (!moveEndListenerSet) {
+                map.on('moveend', function() {
+                    if (!popupOpen) {
+                        var newBounds = map.getBounds();
+                        var newBbox = newBounds.getSouthWest().lat + ',' + newBounds.getSouthWest().lng + ',' +
+                                      newBounds.getNorthEast().lat + ',' + newBounds.getNorthEast().lng;
+                        debouncedFetchStations(newBbox);
+                    }
+                });
+                moveEndListenerSet = true;
+            }
+        }
+
+        // Toggle sidebar on mobile
+        const sidebar = document.getElementById('sidebar');
+        const mobileToggleBtn = document.getElementById('mobile-toggle-sidebar');
+        const desktopToggleBtn = document.getElementById('desktop-toggle-sidebar');
+        const expandSidebarBtn = document.getElementById('expand-sidebar');
+        const desktopToggle = document.getElementById('desktop-toggle');
+        const mobileSearchToggle = document.getElementById('mobile-search-toggle');
+        const searchContainer = document.getElementById('search-container');
+        
+        mobileToggleBtn.addEventListener('click', function() {
+            sidebar.classList.toggle('open');
+        });
+        
+        desktopToggleBtn.addEventListener('click', function() {
+            sidebar.classList.toggle('collapsed');
+            const icon = desktopToggleBtn.querySelector('i');
+            if (sidebar.classList.contains('collapsed')) {
+                icon.className = 'fas fa-chevron-right';
+            } else {
+                icon.className = 'fas fa-chevron-left';
+            }
+            // Trigger map resize after sidebar animation
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 300);
+        });
+        
+        desktopToggle.addEventListener('click', function() {
+            sidebar.classList.toggle('collapsed');
+            const icon = desktopToggleBtn.querySelector('i');
+            if (sidebar.classList.contains('collapsed')) {
+                icon.className = 'fas fa-chevron-right';
+            } else {
+                icon.className = 'fas fa-chevron-left';
+            }
+            // Trigger map resize after sidebar animation
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 300);
+        });
+        
+        // Expand sidebar with expand button
+        expandSidebarBtn.addEventListener('click', function() {
+            sidebar.classList.remove('collapsed');
+            const icon = desktopToggleBtn.querySelector('i');
+            icon.className = 'fas fa-chevron-left';
+            // Trigger map resize after sidebar animation
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 300);
+        });
+
+        // Mobile search toggle
+        mobileSearchToggle.addEventListener('click', function() {
+            searchContainer.classList.toggle('active');
+        });
+
+        // Close search when clicking outside on mobile
+        document.addEventListener('click', function(event) {
+            if (window.innerWidth <= 768 && searchContainer.classList.contains('active')) {
+                if (!searchContainer.contains(event.target) && event.target !== mobileSearchToggle) {
+                    searchContainer.classList.remove('active');
+                }
+            }
+        });
+
+        // Find my location button
+        const findLocationBtn = document.getElementById('locate-me');
+        findLocationBtn.addEventListener('click', function() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    var lat = position.coords.latitude;
+                    var lon = position.coords.longitude;
+                    userLocation = { lat, lng: lon };
+                    map.setView([lat, lon], 15);
+                });
+            } else {
+                showNotification('Geolocation is not supported by your browser', 'error');
+            }
+        });
+
+        // Zoom controls
+        const zoomInBtn = document.getElementById('zoom-in');
+        const zoomOutBtn = document.getElementById('zoom-out');
+        
+        zoomInBtn.addEventListener('click', function() {
+            map.zoomIn();
+        });
+        
+        zoomOutBtn.addEventListener('click', function() {
+            map.zoomOut();
+        });
+
+        // Search functionality
+        const searchInput = document.getElementById('search-input');
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const filteredStations = allStations.filter(station => 
+                station.details.name.toLowerCase().includes(searchTerm) ||
+                station.locationInfo.formatted.toLowerCase().includes(searchTerm)
+            );
+            updateStationsList(filteredStations);
+        });
+
+        // Filter functionality
+        const filterPills = document.querySelectorAll('.filter-pill');
+        filterPills.forEach(pill => {
+            pill.addEventListener('click', function() {
+                // Update active state
+                filterPills.forEach(p => p.classList.remove('active'));
+                this.classList.add('active');
+                
+                const filter = this.dataset.filter;
+                let filteredStations = allStations;
+                
+                switch(filter) {
+                    case 'available':
+                        filteredStations = allStations.filter(station => station.details.available > 0);
+                        break;
+                    case 'fast':
+                        filteredStations = allStations.filter(station => 
+                            Math.max(...station.details.connectors.map(c => c.power)) >= 100
+                        );
+                        break;
+                    case 'free':
+                        filteredStations = allStations.filter(station => station.details.fee === 'Free');
+                        break;
+                    // 'all' is default - no filtering needed
+                }
+                
+                updateStationsList(filteredStations);
+            });
+        });
+
+        // Route info panel event listeners
+        document.getElementById('start-navigation').addEventListener('click', startNavigation);
+        document.getElementById('close-route').addEventListener('click', closeRouteInfo);
+        document.getElementById('close-route-info').addEventListener('click', closeRouteInfo);
+
+        // Handle touch events for better mobile interaction
+        let touchStartX = 0;
+        let touchStartY = 0;
+        
+        sidebar.addEventListener('touchstart', function(e) {
+            touchStartY = e.touches[0].clientY;
+            touchStartX = e.touches[0].clientX;
+        }, {passive: true});
+        
+        sidebar.addEventListener('touchmove', function(e) {
+            if (!touchStartY || !touchStartX) return;
+            
+            const touchY = e.touches[0].clientY;
+            const touchX = e.touches[0].clientX;
+            const diffY = touchStartY - touchY;
+            const diffX = touchStartX - touchX;
+            
+            // If vertical swipe is more significant than horizontal swipe
+            if (Math.abs(diffY) > Math.abs(diffX) && diffY > 50) {
+                // Swipe up - close the sidebar
+                sidebar.classList.remove('open');
+                touchStartX = 0;
+                touchStartY = 0;
+            }
+        }, {passive: true});
+    </script>
+
+    <script>
+        // Code protection measures
+        (function() {
+            // Disable right-click
+            document.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                showNotification('Right-click is disabled on this page', 'error');
+            });
+            
+            document.addEventListener('keydown', function (e) {
+                // Windows/Linux: F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C, Ctrl+U, Ctrl+S
+                // macOS: Cmd+Opt+I, Cmd+Opt+J, Cmd+Opt+C, Cmd+S
+                if (
+                    e.keyCode === 123 || // F12
+                    (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) || // Ctrl+Shift+I/J/C
+                    (e.metaKey && e.altKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) || // Cmd+Opt+I/J/C (mac)
+                    (e.ctrlKey && e.keyCode === 85) || // Ctrl+U (view source)
+                    (e.metaKey && e.keyCode === 85) || // Cmd+U (mac)
+                    (e.ctrlKey && e.keyCode === 83) || // Ctrl+S
+                    (e.metaKey && e.keyCode === 83)    // Cmd+S
+                ) {
+                    e.preventDefault();
+                    alert('This action is disabled on this page');
+                }
+            });
+            
+            // Console protection
+            if (typeof console !== "undefined") {
+                if (typeof console.log != "undefined") {
+                    console.log = function() {};
+                }
+                if (typeof console.warn != "undefined") {
+                    console.warn = function() {};
+                }
+                if (typeof console.error != "undefined") {
+                    console.error = function() {};
+                }
+            }
+            
+            // DOM protection - make element inspection more difficult
+            let domProtectionActive = false;
+            const overlay = document.getElementById('protective-overlay');
+            
+            function activateDOMProtection() {
+                if (domProtectionActive) return;
+                
+                overlay.style.display = 'block';
+                domProtectionActive = true;
+                
+                setTimeout(() => {
+                    overlay.style.display = 'none';
+                    domProtectionActive = false;
+                }, 1000);
+            }
+            
+            // Detect common developer tool actions
+            const devToolsEvents = [
+                'devtoolschange',
+                'devtools-opened',
+                'devtoolsclosed'
+            ];
+            
+            devToolsEvents.forEach(event => {
+                window.addEventListener(event, activateDOMProtection);
+            });
+            
+            // Periodically check for developer tools
+            setInterval(function() {
+                const widthThreshold = window.outerWidth - window.innerWidth > 160;
+                const heightThreshold = window.outerHeight - window.innerHeight > 160;
+                
+                if (!(widthThreshold || heightThreshold)) {
+                    // Check for console opening in Firefox
+                    const consoleOpen = window.console && window.console.firebug;
+                    if (consoleOpen) {
+                        activateDOMProtection();
+                    }
+                } else {
+                    activateDOMProtection();
+                }
+            }, 1000);
+
+            setInterval(function () {
+                if (
+                    window.outerWidth - window.innerWidth > 160 ||
+                    window.outerHeight - window.innerHeight > 160
+                ) {
+                    document.body.innerHTML = "<h1>Developer Tools detected. Blocking...</h1>";
+                }
+            }, 1000);
+
+            
+        })();
+    </script>
+
+</body>
+</html>
